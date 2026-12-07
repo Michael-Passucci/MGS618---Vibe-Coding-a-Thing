@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grade Planning Calculator</title>
+<style>
+:root{font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#17243a;background:#eef2f7;line-height:1.5;font-synthesis:none}*{box-sizing:border-box}body{margin:0}main{max-width:960px;margin:40px auto;padding:0 20px}header{margin-bottom:24px}.eyebrow{font-size:.75rem;font-weight:750;letter-spacing:.13em;text-transform:uppercase;color:#365b9b}h1{font-size:clamp(1.8rem,4vw,2.6rem);letter-spacing:-.045em;margin:6px 0 8px;line-height:1.15}h2{font-size:1.15rem;margin:0 0 8px}p{margin:0 0 12px;color:#536176}.panel{background:white;border:1px solid #dce3ed;border-radius:16px;padding:24px;margin-bottom:18px;box-shadow:0 5px 20px #20365008}.heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:480px}th{text-align:left;font-size:.8rem;color:#536176;padding:12px 8px 8px}td{padding:6px 8px}th:first-child,td:first-child{padding-left:0}th:last-child,td:last-child{padding-right:0}input{width:100%;min-width:0;border:1px solid #bfcbdc;border-radius:8px;padding:11px 12px;font:inherit;color:inherit;background:#fff}input:focus,button:focus-visible{outline:3px solid #95b6f5;outline-offset:2px}button{font:inherit;font-weight:650;cursor:pointer;border:1px solid #cbd5e1;background:white;color:#24477e;border-radius:8px;padding:10px 15px}button:hover{background:#edf3fc}button.primary{background:#2455a4;color:white;border-color:#2455a4}button.primary:hover{background:#194584}button.remove{color:#9e3540;padding:8px 12px}button:disabled{opacity:.5;cursor:not-allowed}.target{display:flex;gap:18px;align-items:end;flex-wrap:wrap;margin-top:22px;padding-top:20px;border-top:1px solid #e3e9f1}.target label{display:block;font-weight:650;font-size:.9rem;margin-bottom:5px}.target-input{flex:1;min-width:180px;max-width:280px}.actions{display:flex;gap:10px;flex-wrap:wrap}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}.metric{padding:18px;background:#f5f8fc;border:1px solid #e2e9f3;border-radius:12px}.metric span{display:block;color:#52647c;font-size:.82rem;font-weight:600}.metric strong{display:block;font-size:clamp(1.35rem,3vw,2rem);letter-spacing:-.04em;margin-top:8px;font-variant-numeric:tabular-nums}.status{margin-top:16px;border-radius:10px;padding:14px 16px;background:#edf2f8;color:#405470}.status.good{background:#e8f5ed;color:#17633b}.status.warn{background:#fff1df;color:#87460c}.status.error{background:#fce9ea;color:#9c2938}.progress{height:9px;background:#e0e7ef;border-radius:8px;overflow:hidden;margin-top:8px}.progress div{height:100%;width:0;background:#356bb9;transition:width .2s}.progress-label{display:flex;justify-content:space-between;color:#536176;font-size:.85rem;margin-top:20px}.foot{font-size:.8rem;color:#536176;text-align:center}.error-text{color:#9c2938;font-size:.9rem;margin-top:12px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}[hidden]{display:none!important}@media(max-width:620px){main{margin:22px auto;padding:0 12px}.panel{padding:16px}.metrics{grid-template-columns:1fr}.metric{padding:12px 16px}.metric strong{margin-top:2px}.target-input{max-width:none}.actions{width:100%}}
+</style>
+</head>
+<body><main>
+<header><div class="eyebrow">Academic planning</div><h1>Grade Planning Calculator</h1><p>Enter your completed coursework to find out what you need to reach your final grade goal.</p></header>
+<section class="panel" aria-labelledby="coursework-heading"><div class="heading"><h2 id="coursework-heading">Completed coursework</h2><button type="button" id="add">+ Add assignment</button></div><p>Use each assignment's percentage weight in the entire course, not just the completed portion.</p>
+<form id="calculator" novalidate><div class="table-wrap"><table><thead><tr><th scope="col">Assignment (optional)</th><th scope="col">Grade (%)</th><th scope="col">Course weight (%)</th><th scope="col"><span class="sr">Remove</span></th></tr></thead><tbody id="assignments"></tbody></table></div>
+<div class="target"><div class="target-input"><label for="target">Desired final grade (%)</label><input id="target" type="number" min="0" max="100" step="any" placeholder="90" required></div><div class="actions"><button class="primary" type="submit">Calculate grades</button><button type="button" id="reset">Reset</button></div></div><div id="error" class="error-text" role="alert" hidden></div></form></section>
+<section class="panel" aria-labelledby="results-heading"><h2 id="results-heading">Your grade forecast</h2><p>Results based on the coursework and target you enter.</p><div id="results" aria-live="polite"><div class="metrics"><div class="metric"><span>Current weighted average</span><strong id="average">—</strong></div><div class="metric"><span>Remaining course weight</span><strong id="remaining">—</strong></div><div class="metric"><span>Required remaining average</span><strong id="required">—</strong></div></div><div class="progress-label"><span>Course weight completed</span><strong id="completed">—</strong></div><div class="progress" aria-hidden="true"><div id="bar"></div></div><div id="status" class="status">Enter your grades and select Calculate grades to see your forecast.</div></div></section>
+<p class="foot">Calculations assume a percentage-weighted course totaling 100%. Your entries stay on this page and are not saved or transmitted.</p>
+</main><script>
+'use strict';
+const $ = id => document.getElementById(id);
+const rows = $('assignments');
+let sequence = 0;
+const EPS = 1e-9;
+function addAssignment(){
+  const n = ++sequence;
+  const row = document.createElement('tr');
+  row.innerHTML = `<td><input type="text" class="name" aria-label="Assignment ${n} name" placeholder="Assignment ${n}"></td><td><input type="number" class="grade" min="0" step="any" aria-label="Assignment ${n} grade" placeholder="85"></td><td><input type="number" class="weight" min="0" max="100" step="any" aria-label="Assignment ${n} course weight" placeholder="20"></td><td><button type="button" class="remove" aria-label="Remove assignment ${n}">Remove</button></td>`;
+  row.querySelector('.remove').addEventListener('click',()=>{row.remove();if(!rows.children.length)addAssignment();clearResults('Coursework changed. Select Calculate grades to update your forecast.');});
+  rows.appendChild(row);
+}
+function clearResults(message='Enter your grades and select Calculate grades to see your forecast.'){
+  for(const id of ['average','remaining','required','completed']) $(id).textContent='—';
+  $('bar').style.width='0%';$('status').className='status';$('status').textContent=message;$('error').hidden=true;$('error').textContent='';
+}
+function showError(message){clearResults('Correct the inputs to calculate your forecast.');$('error').textContent=message;$('error').hidden=false;}
+function percent(n){return (Math.abs(n)<EPS?0:n).toLocaleString('en-US',{maximumFractionDigits:2,minimumFractionDigits:2})+'%';}
+function calculateForecast(assignments,target){
+  let weight=0,earned=0;
+  for(const item of assignments){weight+=item.weight;earned+=item.grade*item.weight/100;}
+  if(!Number.isFinite(weight)||!Number.isFinite(earned))throw new Error('The entered values are too large.');
+  if(weight>100+EPS)throw new Error('Combined assignment weights cannot exceed 100%.');
+  const remaining=Math.max(0,100-weight);
+  const average=weight>0?earned*100/weight:null;
+  const required=remaining>EPS?(target-earned)*100/remaining:null;
+  if((average!==null&&!Number.isFinite(average))||(required!==null&&!Number.isFinite(required)))throw new Error('The entered values are too large.');
+  return {weight,earned,remaining,average,required};
+}
+function calculate(event){
+  event.preventDefault();
+  const target=$('target').valueAsNumber;
+  if(!Number.isFinite(target)||target<0||target>100){showError('Enter a desired final grade between 0% and 100%.');return;}
+  const assignments=[];
+  for(const [index,row] of [...rows.children].entries()){
+    const g=row.querySelector('.grade'),w=row.querySelector('.weight');
+    if(g.validity.badInput||w.validity.badInput){showError(`Assignment ${index+1}: enter valid numbers.`);return;}
+    if(g.value===''&&w.value===''&&row.querySelector('.name').value.trim()==='')continue;
+    const grade=g.valueAsNumber,weight=w.valueAsNumber;
+    if(!Number.isFinite(grade)||grade<0){showError(`Assignment ${index+1}: enter a nonnegative grade.`);return;}
+    if(!Number.isFinite(weight)||weight<=0||weight>100){showError(`Assignment ${index+1}: enter a course weight greater than 0% and no more than 100%.`);return;}
+    assignments.push({grade,weight});
+  }
+  let r;try{r=calculateForecast(assignments,target);}catch(error){showError(error.message);return;}
+  clearResults();
+  $('average').textContent=r.average===null?'N/A':percent(r.average);
+  $('remaining').textContent=percent(r.remaining);
+  $('completed').textContent=percent(r.weight);
+  $('bar').style.width=Math.min(100,r.weight)+'%';
+  const status=$('status');
+  if(r.required===null){$('required').textContent='N/A';status.className='status '+(r.earned+EPS>=target?'good':'warn');status.textContent=r.earned+EPS>=target?'All coursework is complete. Your target grade has been reached.':'All coursework is complete. Your target grade was not reached; no regular coursework remains.';}
+  else{
+    $('required').textContent=percent(Math.max(0,r.required));
+    if(r.required>100+EPS){status.className='status warn';status.textContent=`You need an average of ${percent(r.required)} on remaining coursework. This exceeds 100%, so extra credit or a grading adjustment would be necessary.`;}
+    else if(r.required<=0){status.className='status good';status.textContent='Your target is already secured, even if you earn 0% on the remaining coursework.';}
+    else{status.className='status good';status.textContent=`Your target is achievable. Aim for an average of ${percent(r.required)} on the remaining coursework.`;}
+  }
+}
+function reset(){rows.replaceChildren();sequence=0;$('target').value='';addAssignment();addAssignment();addAssignment();clearResults();}
+$('add').addEventListener('click',()=>{addAssignment();clearResults('Coursework changed. Select Calculate grades to update your forecast.');});
+$('reset').addEventListener('click',reset);
+$('calculator').addEventListener('submit',calculate);
+$('calculator').addEventListener('input',()=>clearResults('Inputs changed. Select Calculate grades to update your forecast.'));
+reset();
+</script></body></html>
